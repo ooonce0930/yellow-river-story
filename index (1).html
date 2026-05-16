@@ -1,0 +1,543 @@
+
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>黄河故事·河南段治理变迁 | 故事地图</title>
+    <!-- Leaflet 核心CSS与JS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <!-- 字体与图标 (Font Awesome 简洁图标库) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+            background: #f9f7f2;
+            color: #1e2a2e;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* 主要布局：地图占主要区域，侧边栏辅助 */
+        .story-map-container {
+            display: flex;
+            flex-direction: row;
+            width: 100%;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* 侧边栏 (文字区域) 占30%左右，地图占70%以上 */
+        .sidebar {
+            width: 30%;
+            max-width: 380px;
+            background: linear-gradient(145deg, #fff9ef 0%, #fff2e0 100%);
+            backdrop-filter: blur(0px);
+            box-shadow: 2px 0 20px rgba(0, 0, 0, 0.08);
+            z-index: 10;
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+            border-right: 1px solid #ffdd99;
+            transition: all 0.2s;
+        }
+
+        /* 标题区 */
+        .story-header {
+            padding: 1.8rem 1.5rem 1rem;
+            border-bottom: 3px solid #f3b33d;
+            background: #fff1e0;
+        }
+
+        .story-header h1 {
+            font-size: 1.7rem;
+            font-weight: 700;
+            color: #0a4b6e;
+            letter-spacing: 1px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .story-header h1 i {
+            color: #e0a800;
+            font-size: 1.6rem;
+        }
+
+        .story-header p {
+            font-size: 0.85rem;
+            color: #5f6c6b;
+            margin-top: 8px;
+            line-height: 1.4;
+        }
+
+        /* 章节导航按钮区 */
+        .chapter-nav {
+            padding: 1.2rem 1.2rem 0.5rem;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.6rem;
+            border-bottom: 1px dashed #ffda9e;
+        }
+
+        .chapter-btn {
+            background: #fff2e0;
+            border: 1px solid #ffcf8a;
+            padding: 0.5rem 1rem;
+            border-radius: 40px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            color: #7f5e2e;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .chapter-btn i {
+            font-size: 0.9rem;
+        }
+
+        .chapter-btn.active {
+            background: #f3b33d;
+            border-color: #c47d2a;
+            color: white;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+        }
+
+        .chapter-btn:hover:not(.active) {
+            background: #ffebcd;
+            border-color: #daa34a;
+            transform: translateY(-2px);
+        }
+
+        /* 叙事正文区域 */
+        .narrative-content {
+            padding: 1.5rem;
+            flex: 1;
+        }
+
+        .story-text {
+            background: rgba(255, 255, 245, 0.8);
+            border-radius: 28px;
+            padding: 1.3rem 1.2rem;
+            box-shadow: 0 5px 12px rgba(0, 0, 0, 0.03);
+            border-left: 6px solid #e8b13e;
+            transition: opacity 0.3s;
+        }
+
+        .story-text h2 {
+            color: #135b78;
+            font-size: 1.5rem;
+            margin-bottom: 0.75rem;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .story-text h2 i {
+            color: #f3b33d;
+            font-size: 1.4rem;
+        }
+
+        .story-text p {
+            line-height: 1.65;
+            margin-bottom: 1rem;
+            font-size: 0.95rem;
+            color: #2c3e2f;
+            text-align: justify;
+        }
+
+        .story-text .small-note {
+            font-size: 0.8rem;
+            color: #8f7a55;
+            margin-top: 0.75rem;
+            border-top: 1px solid #f0dbc0;
+            padding-top: 0.6rem;
+        }
+
+        /* 地图容器占满剩余 */
+        .map-section {
+            flex: 1;
+            position: relative;
+            background: #c9dae4;
+        }
+
+        #map {
+            height: 100%;
+            width: 100%;
+            background: #cfe0e8;
+        }
+
+        /* 自定义弹出样式，贴合主题 */
+        .custom-popup .leaflet-popup-content-wrapper {
+            background: #fffcf0;
+            border-radius: 12px;
+            border-left: 5px solid #f4b836;
+            box-shadow: 0 6px 14px rgba(0,0,0,0.2);
+            font-family: inherit;
+        }
+
+        .custom-popup .leaflet-popup-tip {
+            background: #fffcf0;
+            border-top: 1px solid #ffd68a;
+        }
+
+        .popup-title {
+            font-weight: 800;
+            font-size: 1rem;
+            color: #0a5a7a;
+            margin-bottom: 4px;
+        }
+
+        .popup-desc {
+            font-size: 0.85rem;
+            color: #4c4b35;
+        }
+
+        /* 响应式: 移动端侧边栏稍微占多些依然可见地图为主 */
+        @media (max-width: 780px) {
+            .sidebar {
+                width: 38%;
+            }
+            .chapter-btn {
+                padding: 0.35rem 0.8rem;
+                font-size: 0.75rem;
+            }
+            .story-text h2 {
+                font-size: 1.2rem;
+            }
+        }
+
+        /* 控制滚动条美观 */
+        .sidebar::-webkit-scrollbar {
+            width: 5px;
+        }
+        .sidebar::-webkit-scrollbar-track {
+            background: #f0e3d2;
+        }
+        .sidebar::-webkit-scrollbar-thumb {
+            background: #d9a13b;
+            border-radius: 10px;
+        }
+
+        footer {
+            text-align: center;
+            font-size: 0.7rem;
+            padding: 0.8rem;
+            color: #9f8968;
+            border-top: 1px solid #f0deca;
+            background: #fff7ed;
+        }
+    </style>
+</head>
+<body>
+<div class="story-map-container">
+    <!-- 侧边栏：叙事为主导辅助 -->
+    <div class="sidebar">
+        <div class="story-header">
+            <h1><i class="fas fa-water"></i> 黄河河南段 · 治理变迁</h1>
+            <p>从古泛滥到安澜生态，一条长河的史诗</p>
+        </div>
+        <div class="chapter-nav" id="chapterNav">
+            <!-- 动态生成5个按钮，也可以直接写硬编码 -->
+        </div>
+        <div class="narrative-content" id="narrativeText">
+            <!-- 动态显示当前章节故事 -->
+            <div class="story-text" id="storyTextBlock">
+                <h2><i class="fas fa-map-marker-alt"></i> 黄河入豫</h2>
+                <p>黄河自陕西潼关进入河南，从三门峡灵宝市入境，奔向中原大地。这里是华夏文明的腹地，黄河不仅带来沃土，也曾是频繁改道的“悬河”起点。河南段处于黄河中下游分界处，水患与治理交织千年。</p>
+                <p>如今在豫西山区，黄河清冽，湿地初现，标志着新时代治黄的开端。“治黄之要，首在河南”——入豫口成为理解黄河治理的第一窗口。</p>
+                <div class="small-note"><i class="fas fa-droplet"></i> 三门峡水库 · 黄河入豫第一坝</div>
+            </div>
+        </div>
+        <footer>
+            <i class="fas fa-draw-polygon"></i> 黄河故事地图 | 蓝·黄 主题 | 点击标记了解更多
+        </footer>
+    </div>
+    <div class="map-section">
+        <div id="map"></div>
+    </div>
+</div>
+
+<script>
+    // ---------- 定义5个章节的数据： 地点坐标、缩放等级、弹出标记点详情、叙事内容 ----------
+    const chapters = [
+        {
+            id: "chapter1",
+            title: "黄河入豫",
+            icon: "fa-sign-in-alt",
+            // 坐标：三门峡灵宝附近 (黄河入豫第一站 约 34.6°N, 110.6°E)
+            center: [34.628, 110.654],
+            zoom: 9,
+            // 该章节需要显示的标记点 (可多个，但至少一个核心点)
+            markers: [
+                {
+                    latlng: [34.628, 110.654],
+                    title: "黄河入豫·灵宝",
+                    desc: "黄河从潼关蜿蜒进入河南灵宝市，两岸黄土塬地貌显著。这里是黄河中游与下游过渡带，也是小浪底以上重要控制区。",
+                    popupImage: false
+                },
+                {
+                    latlng: [34.768, 111.025],
+                    title: "三门峡水利枢纽",
+                    desc: "新中国成立后第一座大型水利工程，1957年动工，开启了黄河梯级治理的序幕，如今发挥着防洪、防凌、灌溉等综合效益。"
+                }
+            ],
+            narrative: "<h2><i class='fas fa-water'></i> 开端：黄河入豫 · 悬河起点</h2><p><strong>【时间】</strong> 公元前602年至今｜<strong>【地点】</strong> 三门峡灵宝市</p><p>黄河自潼关咆哮进入河南，在此完成了从峡谷到平原的蜕变。您或许不知道：河南段河床每年平均淤高3-5厘米，如今开封段河床已比市区地面高出13米——这就是“地上悬河”的由来。</p><p>1957年，三门峡水利枢纽动工，这是新中国治黄的第一场硬仗。然而水库建成后淤积严重，被迫两次改建。这段曲折告诉我们：治理黄河，光靠一座大坝远远不够。</p><p><strong>🔍 请您点击地图上的标记点，看看三门峡水库的前世今生。然后点击下一章，跟随地图向东移动，见证黄河最惨痛的一页。</strong></p><div class='small-note'><i class='fas fa-chart-line'></i> 数据：河南段每年输沙量约4亿吨，相当于堆满16个水立方</div>"
+        },
+        {
+            id: "chapter2",
+            title: "古代改道",
+            icon: "fa-history",
+            center: [34.91, 113.68], // 郑州花园口附近的大范围改道聚焦古荥阳/开封附近 代表改道区域
+            zoom: 8,
+            markers: [
+                {
+                    latlng: [34.89, 113.68],
+                    title: "古代改道重灾区·郑州段",
+                    desc: "历史时期黄河在河南境内决口改道多达千余次，重大改道有五六次。宋金时期，黄河夺淮入海，影响苏北豫东数百年。"
+                },
+                {
+                    latlng: [34.78, 114.35],
+                    title: "开封·城摞城",
+                    desc: "黄河多次溃决泛滥，泥沙掩埋了数座古城，形成了奇观‘城摞城’，见证黄河改道对文明的深刻影响。"
+                }
+            ],
+            narrative: "<h2><i class='fas fa-timeline'></i> 发展：古代改道 · 王朝的黄河诅咒</h2><p><strong>【时间】</strong> 公元前602年-1938年｜<strong>【地点】</strong> 郑州-开封段</p><p>翻开中国历史，黄河改道的频率惊人：2540年间，决口1593次，大改道26次。每一次改道都意味着——数以万计的村庄被淹没，百万灾民流离失所。</p><p>最惨烈的一次发生在北宋建炎二年（1128年），为阻止金兵南下，杜充扒开黄河大堤，黄河从此夺淮入海长达700余年。您在地图上看到的“开封·城摞古城”标记点，就是这场灾难的沉默证据——六座古城叠压在同一片土地之下，像一本被泥沙掩埋的历史书。</p><p><strong>📍 点击地图上的标记点，亲眼看看“城摞城”的奇迹。然后前往下一章，时间快进到1938年——那场人为的浩劫。</strong></p><div class='small-note'><i class='fas fa-skull'></i> 明代潘季驯曾感叹：“黄河斗水，泥居其六”，古人用“束水攻沙”与黄河博弈数百年</div>"
+        },
+        {
+            id: "chapter3",
+            title: "花园口事件",
+            icon: "fa-burst",
+            center: [34.912, 113.665], // 郑州花园口核心坐标
+            zoom: 12,
+            markers: [
+                {
+                    latlng: [34.912, 113.665],
+                    title: "花园口决堤遗址",
+                    desc: "1938年6月，国民党军队为阻止日军西进，在花园口炸开黄河大堤，造成豫皖苏三省44县受灾，89万人死亡，390万人流离失所。"
+                },
+                {
+                    latlng: [34.894, 113.708],
+                    title: "黄河花园口记事广场",
+                    desc: "如今纪念碑与纪念亭矗立，铭记历史惨痛，亦警示治理黄河之重责。"
+                }
+            ],
+            narrative: "<h2><i class='fas fa-exclamation-triangle'></i> 高潮：花园口事件 · 人为的黄河决堤</h2><p><strong>【时间】</strong> 1938年6月9日｜<strong>【地点】</strong> 郑州花园口</p><p>这是黄河历史上最惨痛的人为灾难。1938年，为延缓日军进攻，蒋介石下令炸开花园口黄河大堤。黄河瞬间改道东南，沿贾鲁河、颍河冲入淮河。</p><p><strong>数字是冰冷的，但灾难的温度您能感受：</strong>89万人死亡、390万人流离失所、1250万亩良田被淹、黄泛区持续泛滥九年之久。更讽刺的是，这次决堤只拖延了日军三个月，却让百万中国人付出了生命的代价。</p><p>直到1947年3月，花园口才成功堵口复流。而这一年，中国共产党领导的“人民治黄”事业刚刚起步——一个全新的时代即将到来。</p><p><strong>📍 点击标记点，查看花园口决堤遗址的照片和纪念碑。然后前往下一章，看现代工程如何驯服这条大河。</strong></p><div class='small-note'><i class='fas fa-calendar-week'></i> 1946年，中国共产党在菏泽成立“黄河水利委员会”，开启人民治黄新纪元</div>"
+        },
+        {
+            id: "chapter4",
+            title: "小浪底治理",
+            icon: "fa-dam",
+            center: [34.920, 112.406], // 小浪底大坝位置 (济源/洛阳交界)
+            zoom: 11,
+            markers: [
+                {
+                    latlng: [34.920, 112.406],
+                    title: "小浪底水利枢纽",
+                    desc: "1994年开工，2001年竣工，黄河中下游最后一个峡谷出口。以防洪、减淤为主，兼顾供水、发电，每年调水调沙效果显著。"
+                },
+                {
+                    latlng: [34.868, 112.324],
+                    title: "黄河小浪底风景区",
+                    desc: "高峡平湖，生态景观优美，是治黄工程与山水交融的典范。"
+                }
+            ],
+            narrative: "<h2><i class='fas fa-dam'></i> 转折：小浪底工程 · 调水调沙的智慧</h2><p><strong>【时间】</strong> 1994年-2001年｜<strong>【地点】</strong> 济源与洛阳交界</p><p>花园口事件之后半个世纪，黄河终于等来了它的“心脏”——小浪底水利枢纽。这是黄河中下游最后一个峡谷出口，被称作“黄河总阀门”。</p><p><strong>它的核心武器叫“调水调沙”：</strong>每年6-7月，小浪底打开闸门，以每秒4000立方米以上的流量冲刷下游河道，把沉积在河床里的泥沙推入大海。自2002年以来，小浪底已累计输沙入海超过30亿吨，下游河床不再抬升——悬河，终于停止了生长。</p><p>一位老水利专家曾说：“小浪底让中国人从‘怕黄河’变成了‘调黄河’。”</p><p><strong>📍 点击标记点，观看小浪底调水调沙的壮观景象。然后进入终章，看黄河如何变成“幸福河”。</strong></p><div class='small-note'><i class='fas fa-tachometer-alt'></i> 小浪底总库容126.5亿立方米，相当于约900个西湖的水量</div>"
+        },
+        {
+            id: "chapter5",
+            title: "生态廊道",
+            icon: "fa-leaf",
+            center: [34.812, 113.882], // 郑州黄河湿地公园/生态廊道示范段
+            zoom: 10,
+            markers: [
+                {
+                    latlng: [34.812, 113.882],
+                    title: "郑州黄河湿地公园",
+                    desc: "黄河生态廊道建设核心区，恢复湿地植被，为候鸟提供栖息地，每年冬春有大量候鸟停留。"
+                },
+                {
+                    latlng: [34.886, 113.534],
+                    title: "黄河生态廊道 (中牟段)",
+                    desc: "沿黄公路、生态林带、文化驿站串联，形成数百公里的绿色屏障。"
+                }
+            ],
+            narrative: "<h2><i class='fas fa-seedling'></i> 结局：生态廊道 · 让黄河成为幸福河</h2><p><strong>【时间】</strong> 2019年至今｜<strong>【地点】</strong> 郑州黄河湿地公园</p><p>2019年，黄河流域生态保护和高质量发展上升为国家战略。河南沿黄生态廊道应运而生——700公里绿带，从三门峡一直延伸到濮阳。</p><p>您在地图上看到的郑州黄河湿地公园，曾是荒芜的滩地，如今是大鸨、白鹭、天鹅的家园。每年冬季，上万只候鸟在此越冬，观鸟爱好者扛着长焦镜头蹲守在芦苇丛边——这是50年前想都不敢想的画面。</p><p>“以前黄河是灾河，现在成了生态河、幸福河。”当地村民这样描述变化。从古代“畏之如虎”到近代“溃堤之殇”，再到今天“人水共生”——黄河河南段的变迁，浓缩了中华民族与这条大河三千年的博弈史。</p><p><strong>🎬 故事结束。但黄河的故事，还在继续。</strong></p><div class='small-note'><i class='fas fa-heart' style='color:#e34234;'></i> 如今黄河已连续23年不断流，生物多样性指数提升40%以上</div>"
+        }
+    ];
+
+    // 初始化地图，设定一个默认视图（黄河入豫区域）
+    const map = L.map('map').setView([34.68, 112.5], 7);
+
+    // 底图配色采用清新蓝黄风格: 选择温和的卫星/地形 + 自定义样式？这里使用OpenStreetMap 及其淡雅风格，突显黄河蓝黄要素
+    // 免费底图OpenStreetMap 符合主题, 添加一个柔和黄色水系为主的显示层
+    const osmLayer = L.tileLayer('https://webrd02.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}', {
+    attribution: '&copy; <a href="https://www.amap.com/">高德地图</a>',
+    maxZoom: 18,
+    minZoom: 5,
+    subdomains: ['01', '02', '03', '04']
+}).addTo(map);
+    
+    // 为了突出黄河视觉，添加一个半透明黄河示意线(可选)但并非必须，但增加一个自定义黄河简单位置的polyline增加故事感
+    // 依据黄河河南段大致河道点 (简略示意，营造氛围)
+    const yellowRiverPoints = [
+        [34.63, 110.65], [34.70, 111.10], [34.79, 111.70], [34.87, 112.35], 
+        [34.92, 112.75], [34.95, 113.20], [34.94, 113.65], [34.89, 114.10],
+        [34.88, 114.60], [34.85, 115.10], [34.82, 115.65]
+    ];
+    const riverLine = L.polyline(yellowRiverPoints, {
+        color: '#FFD966',
+        weight: 3.5,
+        opacity: 0.7,
+        smoothFactor: 1,
+        className: 'yellow-river'
+    }).addTo(map);
+    // 添加标注示意文本效果: 简单增加样式说明
+    
+    // 存储所有标记点图层管理
+    let currentMarkers = [];
+
+    // 清除当前标记
+    function clearMarkers() {
+        currentMarkers.forEach(marker => {
+            if (map.hasLayer(marker)) map.removeLayer(marker);
+        });
+        currentMarkers = [];
+    }
+
+    // 添加章节对应的标记点
+    function addMarkersForChapter(chapter) {
+        if (!chapter.markers) return;
+        chapter.markers.forEach(mData => {
+            const popupContent = `<div class="popup-title"><i class="fas fa-map-pin" style="color:#f3b33d;"></i> ${mData.title}</div>
+                                   <div class="popup-desc">${mData.desc}</div>`;
+            const marker = L.marker(mData.latlng, {
+                riseOnHover: true,
+                icon: L.icon({
+                    iconUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png',
+                    shadowUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png',
+                    iconSize: [25, 41],
+                    iconAnchor: [12, 41],
+                    popupAnchor: [1, -34],
+                })
+            }).bindPopup(popupContent, { className: 'custom-popup', maxWidth: 260 });
+            marker.addTo(map);
+            currentMarkers.push(marker);
+        });
+    }
+
+    // 切换章节: 移动地图，更新侧边栏叙事，激活按钮样式，改变标记点
+    let activeChapterId = chapters[0].id;
+    
+    function switchToChapter(index) {
+        const chapter = chapters[index];
+        if (!chapter) return;
+        activeChapterId = chapter.id;
+        // 移动地图并缩放到合适级别，添加平滑动画 (panTo自带动画)
+        map.flyTo(chapter.center, chapter.zoom, {
+            duration: 1.2,
+            animate: true
+        });
+        // 更新叙事区域内容
+        const narrativeDiv = document.getElementById('storyTextBlock');
+        narrativeDiv.innerHTML = chapter.narrative;
+        
+        // 更新标记点
+        clearMarkers();
+        addMarkersForChapter(chapter);
+        
+        // 更新侧边栏按钮激活样式
+        document.querySelectorAll('.chapter-btn').forEach(btn => {
+            if (btn.getAttribute('data-id') === chapter.id) {
+                btn.classList.add('active');
+            } else {
+                btn.classList.remove('active');
+            }
+        });
+        
+        // 可选额外更新页面标题氛围: 不处理
+    }
+    
+    // 动态构建导航按钮
+    function buildNavButtons() {
+        const navContainer = document.getElementById('chapterNav');
+        navContainer.innerHTML = '';
+        chapters.forEach((ch, idx) => {
+            const btn = document.createElement('button');
+            btn.className = 'chapter-btn';
+            if (idx === 0) btn.classList.add('active');
+            btn.setAttribute('data-id', ch.id);
+            btn.innerHTML = `<i class="fas ${ch.icon}"></i> ${ch.title}`;
+            btn.addEventListener('click', (e) => {
+                e.preventDefault();
+                switchToChapter(idx);
+            });
+            navContainer.appendChild(btn);
+        });
+    }
+    
+    // 初次加载展示所有标记点但仅显示第一章节标记点 (但地图整体先显示入豫)
+    function initMapAndStory() {
+        buildNavButtons();
+        // 设置初始第一章节，地图先移动到入豫点，但为了保留首次视觉效果
+        map.setView(chapters[0].center, chapters[0].zoom);
+        // 添加首个标记点
+        addMarkersForChapter(chapters[0]);
+        // 设置默认叙事文本
+        document.getElementById('storyTextBlock').innerHTML = chapters[0].narrative;
+        // 添加额外黄河水纹装饰(不强制)
+        // 可增加一个图例简单的控
+        L.control.attribution({position: 'bottomright'}).addAttribution('黄河故事地图 | 治理变迁').addTo(map);
+        // 小控件
+        const legendControl = L.control({ position: 'bottomleft' });
+        legendControl.onAdd = function() {
+            const div = L.DomUtil.create('div', 'info-legend');
+            div.style.backgroundColor = 'rgba(255,248,225,0.85)';
+            div.style.padding = '5px 10px';
+            div.style.borderRadius = '20px';
+            div.style.fontSize = '12px';
+            div.style.borderLeft = '3px solid #f3b33d';
+            div.style.margin = '8px';
+            div.innerHTML = '<i class="fas fa-water" style="color:#1e78b0;"></i> 黄河河南段 · <strong style="color:#a5772a;">蓝黄交织</strong>';
+            return div;
+        };
+        legendControl.addTo(map);
+        // 初次加载后为了地图交互体验，可弹出欢迎提示?
+        setTimeout(() => {
+            map.openPopup('<div class="popup-title">🏞️ 黄河治理故事</div><div class="popup-desc">点击侧边栏章节，跟随地图探寻五段历史变迁；点击📍标记点了解更多细节。</div>', chapters[0].center, { className: 'custom-popup', autoPan: true });
+        }, 400);
+    }
+    
+    // 额外确保点击地图某个标记点后不会影响章节切换逻辑，但完全独立
+
+    // 预先加载地图资源
+    initMapAndStory();
+    
+    // 添加一些额外的河流动态精神: 因为已有了黄河示意线，但为了更好的视觉，添加一点点缀
+    // 为小浪底等场景模拟微小改善
+    // 等待DOM完全加载后，自适应地图尺寸变化无额外需要
+    
+    // 调整地图容器大小重绘resize处理
+    window.addEventListener('resize', () => {
+        setTimeout(() => {
+            map.invalidateSize();
+        }, 100);
+    });
+    
+    // 同时允许初次加载时若图片标记icon默认没有加载问题，Leaflet自带icon足够了。
+    // 为了使颜色更贴合主题，可添加CSS覆盖。
+    // 增加附加说明: 故事地图支持所有交互
+</script>
+</body>
+</html>
+```
